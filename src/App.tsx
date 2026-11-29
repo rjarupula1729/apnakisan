@@ -125,7 +125,7 @@ export default function App() {
         {user.role === 'family' && <FamilyView ctx={ctx} user={user} />}
         {user.role === 'coordinator' && <CoordinatorView ctx={ctx} user={user} />}
       </main>
-      <footer className="appfoot">ApnaKisan · © 2026 MaanukotaGenNext · free to use</footer>
+      <footer className="appfoot">ApnaKisan · © 2026 MaanukotaGenNext</footer>
     </>
   );
 }
