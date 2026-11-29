@@ -15,7 +15,7 @@ export const daysUntil = (dateStr: string) =>
 
 export const lotTitle = (a: HarvestAlert) => `${a.variety} ${a.crop}`;
 
-const seed: AppState = {
+export const seedState = (): AppState => ({
   users: [
     { id: 'f1', name: 'Ramesh Kumar', role: 'farmer', village: 'Rampur' },
     { id: 'f2', name: 'Lakshmamma', role: 'farmer', village: 'Kondapur' },
@@ -57,7 +57,7 @@ const seed: AppState = {
     { id: 'o1', alertId: 'a2', farmerId: 'f2', familyId: 'u3', qtyKg: 20, pricePerKg: 32, status: 'delivered', rating: 5 },
     { id: 'o2', alertId: 'a2', farmerId: 'f2', familyId: 'u2', qtyKg: 10, pricePerKg: 32, status: 'placed' },
   ],
-};
+});
 
 export function loadState(): AppState {
   try {
@@ -66,7 +66,7 @@ export function loadState(): AppState {
   } catch {
     /* corrupted storage -> reseed */
   }
-  return seed;
+  return seedState();
 }
 
 export function saveState(s: AppState) {

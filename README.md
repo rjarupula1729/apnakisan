@@ -1,32 +1,25 @@
-# React + TypeScript + Vite
+# ApnaKisan
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Harvest-alert marketplace connecting small farmers with urban family pools.
+Farmers post upcoming harvests -> families mark interest (demand signal, no
+payment) -> a cluster coordinator grades produce at the field on harvest day
+-> families order -> pooled deliveries keep each farmer's name on their lot.
 
-Currently, two official plugins are available:
+## Run locally (full stack)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev:all   # web on :5173 + API server on :3001
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+The API server (server/) uses node:sqlite + WebSocket for realtime sync.
+All writes are server-authoritative with atomic transactions.
+
+## Static demo (GitHub Pages)
+
+```bash
+npm run build:demo   # builds to dist/ with in-browser backend
+```
+
+`.github/workflows/deploy.yml` auto-deploys this bundle on push to main —
+requires repo Settings -> Pages -> Source: "GitHub Actions".

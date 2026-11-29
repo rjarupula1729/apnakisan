@@ -142,3 +142,9 @@ form.inline { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; align-
 .order-line .from { font-size: 12px; color: var(--green-dark); font-weight: 600; }
 
 .reset { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,0.4); border-radius: 20px; padding: 6px 12px; font-size: 12px; cursor: pointer; }
+
+.conn {
+  display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+  background: #ef5350;
+}
+.conn.on { background: #69f0ae; }

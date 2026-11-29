@@ -2,9 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import type { AppState, Grade, HarvestAlert, Role, User } from './types';
 import { api, connectWS, setCurrentUser } from './api';
 import type { ServerMsg } from './api';
+import { demo } from './demo';
 import FarmerView from './views/FarmerView';
 import FamilyView from './views/FamilyView';
 import CoordinatorView from './views/CoordinatorView';
+
+// Static builds (GitHub Pages) run the backend in-browser; dev builds use the real API server.
+const DEMO = import.meta.env.VITE_DEMO === '1';
 
 // All actions go through the server; state updates arrive via WS deltas.
 // The server is authoritative — the client never writes local state directly.
@@ -44,6 +48,10 @@ export default function App() {
   const [connected, setConnected] = useState(false);
 
   useEffect(() => {
+    if (DEMO) {
+      setConnected(true);
+      return demo.subscribe(setState);
+    }
     api.state().then(setState).catch(() => {});
     return connectWS((m: ServerMsg) => {
       setState(s => {
@@ -54,7 +62,11 @@ export default function App() {
   }, []);
 
   const user = state.users.find(u => u.id === userId) ?? state.users[0];
-  useEffect(() => { if (user) setCurrentUser(user.id); }, [user]);
+  useEffect(() => {
+    if (!user) return;
+    if (DEMO) demo.setUser(user.id);
+    else setCurrentUser(user.id);
+  }, [user]);
 
   const ctx: Ctx = useMemo(() => {
     const farmerById = (id: string) => state.users.find(u => u.id === id && u.role === 'farmer');
@@ -71,14 +83,14 @@ export default function App() {
     };
     return {
       state, farmerById, familyById, demandKg, orderedKg, remainingKg, farmerRating,
-      addAlert: api.addAlert,
-      markHarvested: api.markHarvested,
-      gradeAlert: api.gradeAlert,
-      addInterest: api.addInterest,
-      withdrawInterest: api.withdrawInterest,
-      placeOrder: api.placeOrder,
-      markDelivered: api.markDelivered,
-      rateOrder: api.rateOrder,
+      addAlert: DEMO ? demo.addAlert : api.addAlert,
+      markHarvested: DEMO ? demo.markHarvested : api.markHarvested,
+      gradeAlert: DEMO ? demo.gradeAlert : api.gradeAlert,
+      addInterest: DEMO ? demo.addInterest : api.addInterest,
+      withdrawInterest: DEMO ? demo.withdrawInterest : api.withdrawInterest,
+      placeOrder: DEMO ? demo.placeOrder : api.placeOrder,
+      markDelivered: DEMO ? demo.markDelivered : api.markDelivered,
+      rateOrder: DEMO ? demo.rateOrder : api.rateOrder,
     };
   }, [state]);
 
@@ -105,7 +117,8 @@ export default function App() {
         </select>
         <span className="badge b-graded">{roleLabel(user)}</span>
         <span className={`conn ${connected ? 'on' : 'off'}`} title={connected ? 'live' : 'offline'} />
-        <button className="reset" onClick={() => api.reset()}>Reset demo</button>
+        {DEMO && <span className="badge b-harvested">static demo</span>}
+        <button className="reset" onClick={() => DEMO ? demo.reset() : api.reset()}>Reset demo</button>
       </header>
       <main>
         {user.role === 'farmer' && <FarmerView ctx={ctx} user={user} />}
