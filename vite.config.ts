@@ -1,9 +1,13 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-// https://vite.dev/config/
+// Entry lives in src/ so the repo-root index.html can be the built bundle
+// (served by GitHub Pages "Deploy from branch" without any settings change).
 export default defineConfig({
+  root: 'src',
   plugins: [react()],
+  publicDir: '../public',
+  build: { outDir: '../dist', emptyOutDir: true },
   server: {
     proxy: {
       '/api': 'http://localhost:3001',

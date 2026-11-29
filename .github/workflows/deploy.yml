@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  contents: write
   pages: write
   id-token: write
 
@@ -27,6 +28,17 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:demo
+
+      # Repo root serves the built bundle under "Deploy from branch" Pages source.
+      - name: Commit built bundle to repo root
+        run: |
+          cp -r dist/* .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html assets favicon.svg icons.svg
+          git diff --cached --quiet || git commit -m "chore: rebuild pages bundle [skip ci]"
+          git push
+
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
