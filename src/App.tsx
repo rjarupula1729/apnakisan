@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { AppState, Grade, HarvestAlert, Role, User } from './types';
-import { loadState, resetState, saveState, uid } from './store';
+import { api, connectWS, setCurrentUser } from './api';
+import type { ServerMsg } from './api';
 import FarmerView from './views/FarmerView';
 import FamilyView from './views/FamilyView';
 import CoordinatorView from './views/CoordinatorView';
 
+// All actions go through the server; state updates arrive via WS deltas.
+// The server is authoritative — the client never writes local state directly.
 export interface Ctx {
   state: AppState;
   farmerById: (id: string) => User | undefined;
@@ -13,15 +16,22 @@ export interface Ctx {
   orderedKg: (alertId: string) => number;
   remainingKg: (a: HarvestAlert) => number;
   farmerRating: (farmerId: string) => number | null;
-  addAlert: (farmerId: string, data: Omit<HarvestAlert, 'id' | 'farmerId' | 'status'>) => void;
-  markHarvested: (alertId: string) => void;
-  gradeAlert: (alertId: string, grade: Grade) => void;
-  addInterest: (alertId: string, familyId: string, qtyKg: number) => void;
-  withdrawInterest: (interestId: string) => void;
-  placeOrder: (alertId: string, familyId: string, qtyKg: number) => void;
-  markDelivered: (orderId: string) => void;
-  rateOrder: (orderId: string, rating: number) => void;
+  addAlert: (data: Parameters<typeof api.addAlert>[0]) => Promise<unknown>;
+  markHarvested: (alertId: string) => Promise<unknown>;
+  gradeAlert: (alertId: string, grade: Grade) => Promise<unknown>;
+  addInterest: (alertId: string, qtyKg: number) => Promise<unknown>;
+  withdrawInterest: (interestId: string) => Promise<unknown>;
+  placeOrder: (alertId: string, qtyKg: number) => Promise<unknown>;
+  markDelivered: (orderId: string) => Promise<unknown>;
+  rateOrder: (orderId: string, rating: number) => Promise<unknown>;
 }
+
+const empty: AppState = { users: [], alerts: [], interests: [], orders: [] };
+
+const upsert = <T extends { id: string }>(arr: T[], row: T) => {
+  const i = arr.findIndex(x => x.id === row.id);
+  return i >= 0 ? arr.map((x, j) => (j === i ? row : x)) : [...arr, row];
+};
 
 const roleLabel = (u: User) =>
   u.role === 'farmer' ? `Farmer · ${u.village}`
@@ -29,10 +39,22 @@ const roleLabel = (u: User) =>
     : 'Coordinator';
 
 export default function App() {
-  const [state, setState] = useState<AppState>(loadState);
+  const [state, setState] = useState<AppState>(empty);
   const [userId, setUserId] = useState('u1');
+  const [connected, setConnected] = useState(false);
 
-  useEffect(() => { saveState(state); }, [state]);
+  useEffect(() => {
+    api.state().then(setState).catch(() => {});
+    return connectWS((m: ServerMsg) => {
+      setState(s => {
+        if (m.type === 'snapshot') return m.state;
+        return { ...s, [m.table]: upsert(s[m.table] as never[], m.row as never) };
+      });
+    }, setConnected);
+  }, []);
+
+  const user = state.users.find(u => u.id === userId) ?? state.users[0];
+  useEffect(() => { if (user) setCurrentUser(user.id); }, [user]);
 
   const ctx: Ctx = useMemo(() => {
     const farmerById = (id: string) => state.users.find(u => u.id === id && u.role === 'farmer');
@@ -47,49 +69,21 @@ export default function App() {
       const rated = state.orders.filter(o => o.farmerId === farmerId && o.rating);
       return rated.length ? rated.reduce((s, o) => s + (o.rating ?? 0), 0) / rated.length : null;
     };
-    const update = (fn: (s: AppState) => AppState) => setState(prev => fn(prev));
-
     return {
       state, farmerById, familyById, demandKg, orderedKg, remainingKg, farmerRating,
-      addAlert: (farmerId, data) => update(s => ({
-        ...s, alerts: [...s.alerts, { ...data, id: uid(), farmerId, status: 'alert' as const }],
-      })),
-      markHarvested: alertId => update(s => ({
-        ...s, alerts: s.alerts.map(a => a.id === alertId ? { ...a, status: 'harvested' as const } : a),
-      })),
-      gradeAlert: (alertId, grade) => update(s => ({
-        ...s, alerts: s.alerts.map(a => a.id === alertId ? { ...a, status: 'graded' as const, grade } : a),
-      })),
-      addInterest: (alertId, familyId, qtyKg) => update(s => ({
-        ...s, interests: [...s.interests, { id: uid(), alertId, familyId, qtyKg, status: 'interested' as const }],
-      })),
-      withdrawInterest: id => update(s => ({
-        ...s, interests: s.interests.map(i => i.id === id ? { ...i, status: 'withdrawn' as const } : i),
-      })),
-      placeOrder: (alertId, familyId, qtyKg) => update(s => {
-        const a = s.alerts.find(x => x.id === alertId);
-        if (!a) return s;
-        return {
-          ...s,
-          orders: [...s.orders, {
-            id: uid(), alertId, farmerId: a.farmerId, familyId,
-            qtyKg, pricePerKg: a.askingPricePerKg, status: 'placed' as const,
-          }],
-          interests: s.interests.map(i =>
-            i.alertId === alertId && i.familyId === familyId && i.status === 'interested'
-              ? { ...i, status: 'ordered' as const } : i),
-        };
-      }),
-      markDelivered: orderId => update(s => ({
-        ...s, orders: s.orders.map(o => o.id === orderId ? { ...o, status: 'delivered' as const } : o),
-      })),
-      rateOrder: (orderId, rating) => update(s => ({
-        ...s, orders: s.orders.map(o => o.id === orderId ? { ...o, rating } : o),
-      })),
+      addAlert: api.addAlert,
+      markHarvested: api.markHarvested,
+      gradeAlert: api.gradeAlert,
+      addInterest: api.addInterest,
+      withdrawInterest: api.withdrawInterest,
+      placeOrder: api.placeOrder,
+      markDelivered: api.markDelivered,
+      rateOrder: api.rateOrder,
     };
   }, [state]);
 
-  const user = state.users.find(u => u.id === userId) ?? state.users[0];
+  if (!user) return <main><div className="empty">Connecting to ApnaKisan server…</div></main>;
+
   const byRole = (role: Role) => state.users.filter(u => u.role === role);
 
   return (
@@ -110,7 +104,8 @@ export default function App() {
           </optgroup>
         </select>
         <span className="badge b-graded">{roleLabel(user)}</span>
-        <button className="reset" onClick={resetState}>Reset demo</button>
+        <span className={`conn ${connected ? 'on' : 'off'}`} title={connected ? 'live' : 'offline'} />
+        <button className="reset" onClick={() => api.reset()}>Reset demo</button>
       </header>
       <main>
         {user.role === 'farmer' && <FarmerView ctx={ctx} user={user} />}

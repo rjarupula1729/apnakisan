@@ -1,9 +1,13 @@
+import { useState } from 'react';
 import type { Grade, User } from '../types';
 import type { Ctx } from '../App';
 import { lotTitle } from '../store';
 
 export default function CoordinatorView({ ctx, user: coordinator }: { ctx: Ctx; user: User }) {
   const { state } = ctx;
+  const [error, setError] = useState('');
+  const run = (p: Promise<unknown>) => { setError(''); p.catch(e => setError(e instanceof Error ? e.message : 'failed')); };
+
   const villages = coordinator.villages ?? [];
   const communities = coordinator.communities ?? [];
   const feePerKg = coordinator.feePerKg ?? 0;
@@ -43,6 +47,8 @@ export default function CoordinatorView({ ctx, user: coordinator }: { ctx: Ctx; 
           harvest day, then pooled delivery runs to each community.</div>
       </div>
 
+      {error && <div className="card meta" style={{ color: 'var(--red)' }}>{error}</div>}
+
       <h2>Harvest-day grading queue</h2>
       {gradeQueue.length === 0 && <div className="empty">No lots waiting for grading.</div>}
       {gradeQueue.map(a => {
@@ -64,7 +70,7 @@ export default function CoordinatorView({ ctx, user: coordinator }: { ctx: Ctx; 
             <div className="row">
               <span className="meta">Inspect at the field, then grade:</span>
               {(['A', 'B', 'C'] as Grade[]).map(g => (
-                <button key={g} className="btn ghost sm" onClick={() => ctx.gradeAlert(a.id, g)}>Grade {g}</button>
+                <button key={g} className="btn ghost sm" onClick={() => run(ctx.gradeAlert(a.id, g))}>Grade {g}</button>
               ))}
             </div>
           </div>
@@ -89,7 +95,7 @@ export default function CoordinatorView({ ctx, user: coordinator }: { ctx: Ctx; 
                 <span className={`badge b-${o.status}`}>{o.status}</span>
                 <span className="spacer" />
                 {o.status === 'placed' && (
-                  <button className="btn sm" onClick={() => ctx.markDelivered(o.id)}>Mark delivered</button>
+                  <button className="btn sm" onClick={() => run(ctx.markDelivered(o.id))}>Mark delivered</button>
                 )}
               </div>
             );

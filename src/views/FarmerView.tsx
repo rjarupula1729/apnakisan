@@ -9,6 +9,8 @@ export default function FarmerView({ ctx, user: farmer }: { ctx: Ctx; user: User
     quantityKg: '', harvestDate: '', askingPricePerKg: '',
   });
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const run = (p: Promise<unknown>) => { setError(''); p.catch(e => setError(e instanceof Error ? e.message : 'failed')); };
 
   const myAlerts = ctx.state.alerts
     .filter(a => a.farmerId === farmer.id)
@@ -18,19 +20,26 @@ export default function FarmerView({ ctx, user: farmer }: { ctx: Ctx; user: User
     .filter(o => o.farmerId === farmer.id && o.status === 'delivered')
     .reduce((s, o) => s + o.qtyKg, 0);
 
-  const submit = () => {
+  const submit = async () => {
     const qty = Number(form.quantityKg);
     const price = Number(form.askingPricePerKg);
     if (!form.crop.trim() || !form.variety.trim() || !form.harvestDate || !(qty > 0) || !(price > 0)) {
       setError('Fill all fields with valid values.');
       return;
     }
-    ctx.addAlert(farmer.id, {
-      crop: form.crop.trim(), variety: form.variety.trim(), process: form.process,
-      quantityKg: qty, harvestDate: form.harvestDate, askingPricePerKg: price,
-    });
-    setForm({ crop: '', variety: '', process: 'semi-organic', quantityKg: '', harvestDate: '', askingPricePerKg: '' });
+    setBusy(true);
     setError('');
+    try {
+      await ctx.addAlert({
+        crop: form.crop.trim(), variety: form.variety.trim(), process: form.process,
+        quantityKg: qty, harvestDate: form.harvestDate, askingPricePerKg: price,
+      });
+      setForm({ crop: '', variety: '', process: 'semi-organic', quantityKg: '', harvestDate: '', askingPricePerKg: '' });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'failed');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const field = (label: string, node: React.ReactNode) => (
@@ -57,7 +66,7 @@ export default function FarmerView({ ctx, user: farmer }: { ctx: Ctx; user: User
       <div className="card">
         <div className="note">Post a few days before harvest. Family pools get notified and mark interest —
           you see the demand before you cut a single crop. No payment is taken.</div>
-        <form className="inline" onSubmit={e => { e.preventDefault(); submit(); }}>
+        <form className="inline" onSubmit={e => { e.preventDefault(); void submit(); }}>
           {field('Crop', <input value={form.crop} placeholder="Paddy" onChange={e => setForm({ ...form, crop: e.target.value })} />)}
           {field('Variety', <input value={form.variety} placeholder="Ponni" onChange={e => setForm({ ...form, variety: e.target.value })} />)}
           {field('Process', (
@@ -70,7 +79,7 @@ export default function FarmerView({ ctx, user: farmer }: { ctx: Ctx; user: User
           {field('Est. qty (kg)', <input className="num" type="number" min="1" value={form.quantityKg} onChange={e => setForm({ ...form, quantityKg: e.target.value })} />)}
           {field('Harvest date', <input type="date" value={form.harvestDate} onChange={e => setForm({ ...form, harvestDate: e.target.value })} />)}
           {field('Price ₹/kg', <input className="num" type="number" min="1" value={form.askingPricePerKg} onChange={e => setForm({ ...form, askingPricePerKg: e.target.value })} />)}
-          <button className="btn" type="submit">Post alert</button>
+          <button className="btn" type="submit" disabled={busy}>{busy ? 'Posting…' : 'Post alert'}</button>
         </form>
         {error && <div className="meta" style={{ color: 'var(--red)' }}>{error}</div>}
       </div>
@@ -105,7 +114,7 @@ export default function FarmerView({ ctx, user: farmer }: { ctx: Ctx; user: User
                     {demand > 0 ? `${demand} kg interest from ${nFamilies} famil${nFamilies === 1 ? 'y' : 'ies'}` : 'No interest yet'}
                   </span>
                   <span className="spacer" />
-                  <button className="btn sm" onClick={() => ctx.markHarvested(a.id)}>Mark harvested</button>
+                  <button className="btn sm" onClick={() => run(ctx.markHarvested(a.id))}>Mark harvested</button>
                 </>
               )}
               {a.status === 'harvested' && (

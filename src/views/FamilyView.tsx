@@ -3,24 +3,40 @@ import type { HarvestAlert, User } from '../types';
 import type { Ctx } from '../App';
 import { daysUntil, lotTitle } from '../store';
 
-function QtyForm({ label, onGo }: { label: string; onGo: (qty: number) => void }) {
+function QtyForm({ label, onGo }: { label: string; onGo: (qty: number) => Promise<unknown> }) {
   const [qty, setQty] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   return (
-    <form className="inline" onSubmit={e => {
+    <form className="inline" onSubmit={async e => {
       e.preventDefault();
       const q = Number(qty);
-      if (q > 0) { onGo(q); setQty(''); }
+      if (!(q > 0) || busy) return;
+      setBusy(true);
+      setError('');
+      try {
+        await onGo(q);
+        setQty('');
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'failed');
+      } finally {
+        setBusy(false);
+      }
     }}>
       <div className="field"><label>Qty (kg)</label>
         <input className="num" type="number" min="1" value={qty} onChange={e => setQty(e.target.value)} />
       </div>
-      <button className="btn sm" type="submit">{label}</button>
+      <button className="btn sm" type="submit" disabled={busy}>{busy ? '…' : label}</button>
+      {error && <span className="meta" style={{ color: 'var(--red)' }}>{error}</span>}
     </form>
   );
 }
 
 export default function FamilyView({ ctx, user: family }: { ctx: Ctx; user: User }) {
   const { state } = ctx;
+  const [error, setError] = useState('');
+  const run = (p: Promise<unknown>) => { setError(''); p.catch(e => setError(e instanceof Error ? e.message : 'failed')); };
+
   const upcoming = state.alerts.filter(a => a.status === 'alert').sort((a, b) => a.harvestDate.localeCompare(b.harvestDate));
   const ready = state.alerts.filter(a => a.status === 'graded');
   const myInterests = state.interests.filter(i => i.familyId === family.id && i.status === 'interested');
@@ -38,6 +54,7 @@ export default function FamilyView({ ctx, user: family }: { ctx: Ctx; user: User
         No payment now. On harvest day, the platform team inspects quality at the field —
         you may join the visit. Order only what you saw and liked.
       </div>
+      {error && <div className="card meta" style={{ color: 'var(--red)' }}>{error}</div>}
       {upcoming.length === 0 && <div className="empty">No upcoming harvests right now.</div>}
       {upcoming.map(a => {
         const mine = myInterests.find(i => i.alertId === a.id);
@@ -58,10 +75,10 @@ export default function FamilyView({ ctx, user: family }: { ctx: Ctx; user: User
             {mine ? (
               <div className="row">
                 <span className="signal">You're interested in {mine.qtyKg} kg</span>
-                <button className="btn warn sm" onClick={() => ctx.withdrawInterest(mine.id)}>Withdraw</button>
+                <button className="btn warn sm" onClick={() => run(ctx.withdrawInterest(mine.id))}>Withdraw</button>
               </div>
             ) : (
-              <QtyForm label="I'm interested" onGo={q => ctx.addInterest(a.id, family.id, q)} />
+              <QtyForm label="I'm interested" onGo={q => ctx.addInterest(a.id, q)} />
             )}
           </div>
         );
@@ -85,7 +102,9 @@ export default function FamilyView({ ctx, user: family }: { ctx: Ctx; user: User
               <span>Inspected at the field on harvest day</span>
               <span>{remaining} kg remaining</span>
             </div>
-            {remaining > 0 && <QtyForm label="Order now" onGo={q => ctx.placeOrder(a.id, family.id, Math.min(q, remaining))} />}
+            {remaining > 0
+              ? <QtyForm label="Order now" onGo={q => ctx.placeOrder(a.id, q)} />
+              : <span className="badge b-harvested">sold out</span>}
           </div>
         );
       })}
@@ -111,7 +130,7 @@ export default function FamilyView({ ctx, user: family }: { ctx: Ctx; user: User
                 <span className="stars">
                   {[1, 2, 3, 4, 5].map(n => (
                     <button key={n} className={o.rating && n <= o.rating ? 'on' : ''}
-                      onClick={() => ctx.rateOrder(o.id, n)}>★</button>
+                      onClick={() => run(ctx.rateOrder(o.id, n))}>★</button>
                   ))}
                 </span>
               </div>
