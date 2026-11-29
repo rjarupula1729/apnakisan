@@ -21,5 +21,6 @@ All writes are server-authoritative with atomic transactions.
 npm run build:demo   # builds to dist/ with in-browser backend
 ```
 
-`.github/workflows/deploy.yml` auto-deploys this bundle on push to main —
-requires repo Settings -> Pages -> Source: "GitHub Actions".
+`.github/workflows/deploy.yml` rebuilds and commits the bundle to the repo
+root on push to main — requires repo Settings -> Pages -> Source:
+"Deploy from a branch" -> branch `main`, folder `/ (root)`.
