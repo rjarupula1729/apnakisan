@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { AppState, Grade, HarvestAlert, Role, User } from './types';
-import { api, connectWS, setCurrentUser } from './api';
-import type { ServerMsg } from './api';
+import { api, connectWS, setCurrentUser } from './client';
+import type { ServerMsg } from './client';
 import { demo } from './demo';
 import FarmerView from './views/FarmerView';
 import FamilyView from './views/FamilyView';

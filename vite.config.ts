@@ -10,7 +10,9 @@ export default defineConfig({
   build: { outDir: '../dist', emptyOutDir: true },
   server: {
     proxy: {
-      '/api': 'http://localhost:3001',
+      // trailing slash matters: '/api/' proxies API routes but not modules
+      // like /api.ts served from the src root
+      '/api/': 'http://localhost:3001',
       '/ws': { target: 'ws://localhost:3001', ws: true },
     },
   },
