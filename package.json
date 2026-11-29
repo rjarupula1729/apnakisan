@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "dev:server": "tsx watch server/index.ts",
     "dev:all": "concurrently -n web,api -c green,blue \"npm run dev\" \"npm run dev:server\"",
-    "build:demo": "VITE_DEMO=1 vite build --base=/farmers/"
+    "build:demo": "VITE_DEMO=1 vite build --base=/apnakisan/"
   },
   "dependencies": {
     "express": "^5.3.0",
